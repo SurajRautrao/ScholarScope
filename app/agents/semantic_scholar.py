@@ -1,6 +1,6 @@
+import re
 import requests
 import time
-import arxiv
 from app.utils.config import SEMANTIC_SCHOLAR_API_KEY
 
 BASE_URL = "https://api.semanticscholar.org/graph/v1/paper/search"
@@ -72,32 +72,6 @@ def fetch_semantic_scholar_papers(query, limit=10, retries=3):
     return []
 
 
-def fetch_arxiv_references(title, max_results=5):
-    try:
-        search = arxiv.Search(
-            query=title,
-            max_results=max_results,
-            sort_by=arxiv.SortCriterion.Relevance
-        )
-
-        results = []
-
-        for paper in search.results():
-            results.append({
-                "title": paper.title,
-                "link": paper.entry_id
-            })
-
-        print(f"[ARXIV] Found {len(results)} papers for fallback")
-
-        return results
-
-    except Exception as e:
-        print("[ARXIV ERROR]:", e)
-        return []
-
-import requests
-
 RefBASE_URL = "https://api.semanticscholar.org/graph/v1"
 
 def fetch_semantic_references(title):
@@ -125,6 +99,12 @@ def fetch_semantic_references(title):
             return []
 
         paper = data["data"][0]
+
+        # search returns the closest hit, which may be a different paper
+        if _normalize_title(paper.get("title")) != _normalize_title(title):
+            print(f"[DEBUG] No exact match for: {title} (got: {paper.get('title')})")
+            return []
+
         paper_id = paper.get("paperId")
 
         print(f"[DEBUG] Found paper: {paper.get('title')}")
@@ -159,30 +139,10 @@ def fetch_semantic_references(title):
         return []
     
 
+def _normalize_title(title):
+    return re.sub(r"[\W_]+", "", title or "").lower()
+
+
 def fetch_paper_references(title):
-    # -------- 1. Try Semantic Scholar --------
-    refs = fetch_semantic_references(title)
-
-    if refs:
-        print(f"[SEMANTIC] {len(refs)} references found")
-        return refs[:5]
-
-    # -------- 2. Fallback to arXiv --------
-    print("[FALLBACK] Using arXiv...")
-
-    refs = fetch_arxiv_references(title)
-
-    if refs:
-        return refs[:5]
-
-    # -------- 3. Final fallback (never empty) --------
-    print("[FALLBACK] Using dummy references")
-
-    return [
-        {"title": f"{title} - Related Work", "link": ""},
-        {"title": f"{title} - Survey Paper", "link": ""}
-    ]
-
-
-
-
+    """Real references only: an empty list means none could be found."""
+    return fetch_semantic_references(title)[:5]

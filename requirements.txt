@@ -13,4 +13,3 @@ networkx
 pyvis
 pymupdf
 langgraph
-arxiv

@@ -76,6 +76,16 @@ def graph_node(state):
 
 # ---------------- WRITE ----------------
 def writer_node(state):
+    # without papers the LLM would invent a review
+    if not state["analyzed_papers"]:
+        return {
+            "result": (
+                "No papers with abstracts were found for this question, so no "
+                "review was written. Try rephrasing it or using broader terms."
+            ),
+            "sources": []
+        }
+
     raw_result = writer_agent(state["query"], state["analyzed_papers"])
     if isinstance(raw_result, dict):
         result = raw_result.get("text", "")
